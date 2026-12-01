@@ -1,0 +1,9 @@
+node_modules/
+.next/
+tsconfig.tsbuildinfo
+next-env.d.ts
+prisma/dev.db
+prisma/dev.db-journal
+storage/resumes/*
+!storage/resumes/.gitkeep
+.env.local

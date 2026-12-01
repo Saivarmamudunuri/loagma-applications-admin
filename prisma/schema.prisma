@@ -1,0 +1,155 @@
+// Prisma Schema for Loagma Job Applications Admin System
+// Database: SQLite (zero external setup required for local review)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Job {
+  id           String          @id @default(cuid())
+  slug         String          @unique
+  title        String
+  department   String
+  location     String
+  status       String          @default("OPEN") // OPEN | CLOSED
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  stages       PipelineStage[]
+  applications Application[]
+}
+
+model PipelineStage {
+  id                   String   @id @default(cuid())
+  jobId                String
+  name                 String
+  slug                 String
+  position             Int
+  color                String   @default("slate") // slate | blue | amber | purple | emerald | rose
+  isDefault            Boolean  @default(false)
+  isTerminal           Boolean  @default(false)
+  emailTemplateSubject String?
+  emailTemplateBody    String?
+
+  job                  Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  currentApplications  Application[]  @relation("CurrentStage")
+  transitionsFrom      StageHistory[] @relation("FromStage")
+  transitionsTo        StageHistory[] @relation("ToStage")
+
+  @@unique([jobId, slug])
+  @@unique([jobId, position])
+  @@index([jobId])
+}
+
+model Applicant {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  phone        String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  applications Application[]
+
+  @@index([name])
+}
+
+model Application {
+  id                 String           @id @default(cuid())
+  applicantId        String
+  jobId              String
+  currentStageId     String
+
+  // Public form submission fields
+  resumeOriginalName String
+  resumeStoredName   String
+  resumeMimeType     String
+  resumeSizeBytes    Int
+  coverLetter        String?
+
+  appliedAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  applicant          Applicant        @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  job                Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  currentStage       PipelineStage    @relation("CurrentStage", fields: [currentStageId], references: [id])
+
+  stageHistory       StageHistory[]
+  notes              Note[]
+  tags               ApplicationTag[]
+  emailLogs          EmailLog[]
+
+  @@unique([applicantId, jobId])
+  @@index([jobId])
+  @@index([currentStageId])
+  @@index([appliedAt])
+}
+
+model StageHistory {
+  id            String         @id @default(cuid())
+  applicationId String
+  fromStageId   String?
+  toStageId     String
+  changedBy     String
+  comment       String?
+  changedAt     DateTime       @default(now())
+
+  application   Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fromStage     PipelineStage? @relation("FromStage", fields: [fromStageId], references: [id])
+  toStage       PipelineStage  @relation("ToStage", fields: [toStageId], references: [id])
+
+  @@index([applicationId, changedAt])
+}
+
+model Note {
+  id            String      @id @default(cuid())
+  applicationId String
+  authorName    String
+  body          String
+  createdAt     DateTime    @default(now())
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+model Tag {
+  id           String           @id @default(cuid())
+  name         String           @unique
+  color        String           @default("slate")
+  createdAt    DateTime         @default(now())
+
+  applications ApplicationTag[]
+}
+
+model ApplicationTag {
+  applicationId String
+  tagId         String
+  addedAt       DateTime    @default(now())
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([applicationId, tagId])
+  @@index([tagId])
+}
+
+model EmailLog {
+  id             String      @id @default(cuid())
+  applicationId  String
+  recipientEmail String
+  subject        String
+  bodyPreview    String
+  trigger        String      // APPLICATION_RECEIVED | STAGE_CHANGE
+  triggeredBy    String
+  loggedAt       DateTime    @default(now())
+
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, loggedAt])
+}
